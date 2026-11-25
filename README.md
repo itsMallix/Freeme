@@ -16,6 +16,6 @@
 ### Package
 - Flutter
 - Firebase
-- GetX
+- Provider
 - Others
 
