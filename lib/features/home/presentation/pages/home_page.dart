@@ -1,21 +1,196 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import 'package:flutter/widgets.dart';
-import 'package:flutter_svg/svg.dart';
 import 'package:freeme/core/routes/app_router.dart';
 import 'package:freeme/core/theme/app_colors.dart';
 import 'package:freeme/core/theme/app_typography.dart';
+import 'package:freeme/features/home/presentation/providers/streak_provider.dart';
+import 'package:freeme/features/home/presentation/providers/user_stats_provider.dart';
 import 'package:freeme/features/home/presentation/widgets/banner_objective.dart';
 import 'package:freeme/features/home/presentation/widgets/character_stats.dart';
 import 'package:freeme/features/home/presentation/widgets/history_path.dart';
 import 'package:freeme/features/home/presentation/widgets/milestone_streak_list.dart';
+import 'package:freeme/features/home/presentation/widgets/set_goals_dialog.dart';
 import 'package:percent_indicator/circular_percent_indicator.dart';
+import 'package:provider/provider.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
+  void _showRelapseConfirmation(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.secondaryGrapePurple,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(
+          "Yakin ingin reset?",
+          style: AppTypography.heading2.copyWith(
+            color: AppColors.neutralWhite,
+          ),
+        ),
+        content: Text(
+          "Jangan menyerah dulu! Jika kamu relapse, sesi saat ini akan dicatat di Riwayat Perjalanan dan nyawamu akan berkurang ${StreakProvider.relapseHpPenalty} HP.",
+          style: AppTypography.bodyText2.copyWith(
+            color: AppColors.neutralWhite.withOpacity(0.9),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(
+              "Batal",
+              style: AppTypography.subtitle3.copyWith(
+                color: AppColors.neutralMetallicSilver,
+              ),
+            ),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.negativeFieryRose,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            onPressed: () {
+              final penalty = context.read<StreakProvider>().relapse();
+              Navigator.pop(dialogContext);
+
+              if (penalty != null) {
+                final msg = penalty.exhausted
+                    ? 'Karakter Kelelahan! HP pulih ke 100. Tetap bangkit dan mulai lagi!'
+                    : 'Sesi dicatat ke Riwayat (-${penalty.hpLost} HP). Tetap semangat!';
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(msg),
+                    backgroundColor: AppColors.negativeFieryRose,
+                  ),
+                );
+              }
+            },
+            child: Text(
+              "Ya, Saya Relapse",
+              style: AppTypography.subtitle3.copyWith(
+                color: AppColors.neutralWhite,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showCompletionCelebration(
+    BuildContext context,
+    StreakSession completedSession,
+  ) {
+    context.read<StreakProvider>().clearPendingCompletedSession();
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.secondaryGrapePurple,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(
+          "Target Tercapai!",
+          style: AppTypography.heading2.copyWith(
+            color: AppColors.primaryPastelOrange,
+          ),
+        ),
+        content: Text(
+          "Selamat! Kamu berhasil menyelesaikan target ${completedSession.targetDays} hari tanpa PMO dan memperoleh +${completedSession.rewardExp} EXP & +${completedSession.rewardCoin} Coin!",
+          style: AppTypography.bodyText2.copyWith(
+            color: AppColors.neutralWhite,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(
+              "Nanti",
+              style: AppTypography.subtitle3.copyWith(
+                color: AppColors.neutralMetallicSilver,
+              ),
+            ),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primaryPastelOrange,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              showDialog(
+                context: context,
+                builder: (_) => const SetGoalsDialog(),
+              );
+            },
+            child: Text(
+              "Set Goal Baru",
+              style: AppTypography.subtitle3.copyWith(
+                color: AppColors.primaryDarkPurple,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showAllHistorySheet(BuildContext context) {
+    final history = context.read<StreakProvider>().history;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppColors.primaryDarkPurple,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              "Semua Riwayat Perjalanan",
+              style: AppTypography.heading2.copyWith(
+                color: AppColors.neutralWhite,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: history.isEmpty
+                  ? const Center(child: BuildHistory())
+                  : ListView.separated(
+                      itemCount: history.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 10),
+                      itemBuilder: (_, index) =>
+                          BuildHistory(session: history[index]),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final stats = context.watch<UserStatsProvider>();
+    final streak = context.watch<StreakProvider>();
+
+    final completedSession = streak.pendingCompletedSession;
+    if (completedSession != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) {
+          _showCompletionCelebration(context, completedSession);
+        }
+      });
+    }
+
+    final isGoalActive = streak.isGoalActive;
+    final centerCountText = isGoalActive
+        ? '${streak.currentStreakDays}/${streak.activeSession!.targetDays}'
+        : '0';
+
     return Scaffold(
       backgroundColor: AppColors.primaryDarkPurple,
       body: SingleChildScrollView(
@@ -28,7 +203,7 @@ class HomePage extends StatelessWidget {
               Row(
                 children: [
                   Text(
-                    "Level 1",
+                    "Level ${stats.level}",
                     style: AppTypography.subtitle1.copyWith(
                       color: AppColors.neutralWhite,
                     ),
@@ -40,11 +215,11 @@ class HomePage extends StatelessWidget {
                   ),
                   const SizedBox(width: 10),
                   Text(
-                    "0",
+                    "${stats.coin}",
                     style: AppTypography.subtitle1.copyWith(
                       color: AppColors.primaryPastelOrange,
                     ),
-                  )
+                  ),
                 ],
               ),
               const SizedBox(height: 10),
@@ -59,17 +234,24 @@ class HomePage extends StatelessWidget {
                 backgroundColor: AppColors.neutralWhite.withOpacity(0.2),
                 radius: 100,
                 animation: true,
-                animationDuration: 1200,
+                animateFromLastPercent: true,
+                animationDuration: 450,
                 lineWidth: 25,
-                percent: 0.0,
+                percent: streak.dailyProgressPercent,
                 center: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(
-                      "0",
-                      style: AppTypography.heading1.copyWith(
-                        fontSize: 50,
-                        color: AppColors.primaryPastelOrange,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                        child: Text(
+                          centerCountText,
+                          style: AppTypography.heading1.copyWith(
+                            fontSize: isGoalActive ? 38 : 50,
+                            color: AppColors.primaryPastelOrange,
+                          ),
+                        ),
                       ),
                     ),
                     Text(
@@ -77,7 +259,7 @@ class HomePage extends StatelessWidget {
                       style: AppTypography.subtitle3.copyWith(
                         color: AppColors.neutralWhite,
                       ),
-                    )
+                    ),
                   ],
                 ),
                 circularStrokeCap: CircularStrokeCap.round,
@@ -99,13 +281,13 @@ class HomePage extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        "Sedang Berjalan",
+                        isGoalActive ? "Sedang Berjalan" : "Belum Dimulai",
                         style: AppTypography.subtitle1.copyWith(
                           color: AppColors.primaryPastelOrange,
                         ),
                       ),
                       Text(
-                        "0 Hari 0 Jam 0 Menit 0 Detik",
+                        streak.formattedElapsedTime,
                         style: AppTypography.subtitle3.copyWith(
                           color: AppColors.neutralWhite,
                         ),
@@ -119,7 +301,9 @@ class HomePage extends StatelessWidget {
                 height: 50,
                 width: double.infinity,
                 decoration: BoxDecoration(
-                  gradient: AppColors.gradientCrayolaBlue,
+                  gradient: isGoalActive
+                      ? AppColors.gradientAwesomePurple
+                      : AppColors.gradientCrayolaBlue,
                   borderRadius: BorderRadius.circular(10.0),
                 ),
                 child: ElevatedButton(
@@ -131,138 +315,17 @@ class HomePage extends StatelessWidget {
                     ),
                   ),
                   onPressed: () {
-                    showDialog(
-                      context: context,
-                      builder: (context) => AlertDialog(
-                        backgroundColor: AppColors.secondaryGrapePurple,
-                        title: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Row(
-                              children: [
-                                const SizedBox(height: 20),
-                                Stack(
-                                  children: [
-                                    Positioned(
-                                      bottom: 1,
-                                      child: Container(
-                                        height: 40,
-                                        width: 50,
-                                        decoration: BoxDecoration(
-                                          gradient:
-                                              AppColors.gradientCrayolaBlue,
-                                          borderRadius:
-                                              BorderRadius.circular(5),
-                                        ),
-                                      ),
-                                    ),
-                                    SizedBox(
-                                      height: 50,
-                                      width: 50,
-                                      child: SvgPicture.asset(
-                                        "assets/images/character/char_1.svg",
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const Spacer(),
-                                IconButton(
-                                  onPressed: () {
-                                    Navigator.pop(context);
-                                  },
-                                  icon: const Icon(
-                                    Icons.close_rounded,
-                                    color: AppColors.neutralWhite,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 5),
-                            Text(
-                              "Tetapkan Tujuan Perjalanan Tanpa PMO!",
-                              style: AppTypography.subtitle3.copyWith(
-                                color: AppColors.neutralWhite,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            Text(
-                              "Mari Kita Lawan!",
-                              style: AppTypography.caption.copyWith(
-                                color: AppColors.neutralMetallicSilver,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            TextField(
-                              style: AppTypography.bodyText1
-                                  .copyWith(color: AppColors.neutralWhite),
-                              cursorColor: AppColors.neutralWhite,
-                              decoration: InputDecoration(
-                                focusedBorder: const UnderlineInputBorder(
-                                  borderSide: BorderSide(
-                                    color: AppColors.neutralWhite,
-                                  ),
-                                ),
-                                hintText: "Set Goals (Hari)",
-                                hintStyle: AppTypography.bodyText1.copyWith(
-                                  color: AppColors.neutralMetallicSilver,
-                                ),
-                                suffixIcon: const Icon(
-                                  Icons.radar,
-                                  color: AppColors.neutralMetallicSilver,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            TextField(
-                              style: AppTypography.bodyText1
-                                  .copyWith(color: AppColors.neutralWhite),
-                              cursorColor: AppColors.neutralWhite,
-                              decoration: InputDecoration(
-                                focusedBorder: const UnderlineInputBorder(
-                                  borderSide: BorderSide(
-                                    color: AppColors.neutralWhite,
-                                  ),
-                                ),
-                                hintText: "Catatan Petualangan",
-                                hintStyle: AppTypography.bodyText1.copyWith(
-                                  color: AppColors.neutralMetallicSilver,
-                                ),
-                                suffixIcon: const Icon(
-                                  Icons.edit_square,
-                                  color: AppColors.neutralMetallicSilver,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 20),
-                            Container(
-                              height: 50,
-                              width: double.infinity,
-                              decoration: BoxDecoration(
-                                gradient: AppColors.gradientCrayolaBlue,
-                                borderRadius: BorderRadius.circular(10.0),
-                              ),
-                              child: ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  shadowColor: AppColors.transparent,
-                                  backgroundColor: AppColors.transparent,
-                                ),
-                                onPressed: () {},
-                                child: Text(
-                                  "Set Goals",
-                                  style: AppTypography.subtitle3.copyWith(
-                                    color: AppColors.neutralWhite,
-                                  ),
-                                ),
-                              ),
-                            )
-                          ],
-                        ),
-                      ),
-                    );
+                    if (isGoalActive) {
+                      _showRelapseConfirmation(context);
+                    } else {
+                      showDialog(
+                        context: context,
+                        builder: (_) => const SetGoalsDialog(),
+                      );
+                    }
                   },
                   child: Text(
-                    "Set Goals",
+                    isGoalActive ? "Relapse" : "Set Goals",
                     style: AppTypography.heading2.copyWith(
                       color: AppColors.neutralWhite,
                       fontSize: 16.0,
@@ -273,60 +336,65 @@ class HomePage extends StatelessWidget {
               const SizedBox(height: 15),
               Row(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(8.0),
-                    height: 65,
-                    width: MediaQuery.of(context).size.width * 0.44,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(10.0),
-                      border: Border.all(
-                        color: AppColors.primaryElectricIndigo,
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(8.0),
+                      height: 65,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10.0),
+                        border: Border.all(
+                          color: AppColors.primaryElectricIndigo,
+                        ),
                       ),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          "Streak Terbanyak",
-                          style: AppTypography.subtitle2.copyWith(
-                            color: AppColors.primaryPastelOrange,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            "Streak Terbanyak",
+                            style: AppTypography.subtitle2.copyWith(
+                              color: AppColors.primaryPastelOrange,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                        ),
-                        Text(
-                          "30 Hari 12 Jam",
-                          style: AppTypography.subtitle3.copyWith(
-                            color: AppColors.neutralWhite,
+                          Text(
+                            streak.formattedLongestStreak,
+                            style: AppTypography.subtitle3.copyWith(
+                              color: AppColors.neutralWhite,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                  const Spacer(),
-                  Container(
-                    height: 65,
-                    width: MediaQuery.of(context).size.width * 0.44,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(10.0),
-                      border: Border.all(
-                        color: AppColors.primaryElectricIndigo,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Container(
+                      height: 65,
+                      padding: const EdgeInsets.all(8.0),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10.0),
+                        border: Border.all(
+                          color: AppColors.primaryElectricIndigo,
+                        ),
                       ),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          "Relapse",
-                          style: AppTypography.subtitle2.copyWith(
-                            color: AppColors.primaryPastelOrange,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            "Relapse",
+                            style: AppTypography.subtitle2.copyWith(
+                              color: AppColors.primaryPastelOrange,
+                            ),
                           ),
-                        ),
-                        Text(
-                          "0 Kali",
-                          style: AppTypography.subtitle3.copyWith(
-                            color: AppColors.neutralWhite,
+                          Text(
+                            "${streak.totalRelapses} Kali",
+                            style: AppTypography.subtitle3.copyWith(
+                              color: AppColors.neutralWhite,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -341,9 +409,10 @@ class HomePage extends StatelessWidget {
                   ),
                   const Spacer(),
                   Text(
-                    "Lihat Semua",
+                    "${streak.milestones.where((m) => m.isUnlocked).length}/${streak.milestones.length}",
                     style: AppTypography.caption.copyWith(
                       color: AppColors.primaryPastelOrange,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
                 ],
@@ -364,10 +433,13 @@ class HomePage extends StatelessWidget {
                     ),
                   ),
                   const Spacer(),
-                  Text(
-                    "Lihat Semua",
-                    style: AppTypography.caption.copyWith(
-                      color: AppColors.primaryPastelOrange,
+                  GestureDetector(
+                    onTap: () => _showAllHistorySheet(context),
+                    child: Text(
+                      "Lihat Semua",
+                      style: AppTypography.caption.copyWith(
+                        color: AppColors.primaryPastelOrange,
+                      ),
                     ),
                   ),
                 ],

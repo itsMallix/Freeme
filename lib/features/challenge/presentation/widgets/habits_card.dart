@@ -1,49 +1,61 @@
 import 'package:flutter/material.dart';
 import 'package:freeme/core/theme/app_colors.dart';
 import 'package:freeme/core/theme/app_typography.dart';
-import 'package:freeme/features/challenge/data/models/habits_model.dart';
+import 'package:freeme/features/challenge/presentation/providers/challenge_provider.dart';
+import 'package:freeme/features/home/presentation/providers/user_stats_provider.dart';
+import 'package:provider/provider.dart';
 
 class BuildHabitsChallenge extends StatelessWidget {
   const BuildHabitsChallenge({
     super.key,
   });
 
+  void _showFeedback(BuildContext context, HabitActionFeedback? feedback) {
+    if (feedback == null) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 2),
+          backgroundColor: feedback.isPositive
+              ? AppColors.secondaryGrapePurple
+              : AppColors.negativeFieryRose,
+          content: Text(
+            feedback.message,
+            style: AppTypography.caption.copyWith(
+              color: AppColors.neutralWhite,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
-    List<HabitsData> habitsData = [
-      HabitsData(
-        title: "Olahraga Teratur",
-        description:
-            "Frustasi banget gara-gara jadwal kuliah tiada habisnya bikin ga sempat olahraga. tapi aku coba olahraga akhir pekan ini",
-      ),
-      HabitsData(
-        title: "Scroll Tiktok",
-        description:
-            "Kurangi scroll tiktok karena di tiktok banyak konten yang bikin sagne, dan aku sudah bertekan untuk tidak relapse",
-      ),
-      HabitsData(
-        title: "Tidur Tepat Waktu",
-        description:
-            "Salah satu pemicu untuk pmo adalah rasa sendiri seperti malam hari, maka akan ku kurangi begadang",
-      ),
-      HabitsData(
-        title: "Baca 1 Buku",
-        description:
-            "Baca 1 buku dengan judul bebas untuk membentuk habits baru yang lebih bermanfaat dan menyehatkan diri sendiri",
-      ),
-      HabitsData(
-        title: "Lakukan Journaling",
-        description:
-            "Catat segala hal yang sudah ku lalui selama satu hari ini guna tracking habits ku terbangun atau tidak",
-      ),
-    ];
+    final habitsData = context.watch<ChallengeProvider>().habits;
+
+    if (habitsData.isEmpty) {
+      return Center(
+        child: Text(
+          'Belum ada habits. Tekan tombol + untuk menambahkan!',
+          style: AppTypography.bodyText2.copyWith(
+            color: AppColors.neutralMetallicSilver,
+          ),
+          textAlign: TextAlign.center,
+        ),
+      );
+    }
+
     return ListView.builder(
-      padding: const EdgeInsets.only(top: 15.0, bottom: 15.0),
+      padding: const EdgeInsets.only(top: 15.0, bottom: 80.0),
       itemCount: habitsData.length,
       itemBuilder: (context, index) {
+        final habit = habitsData[index];
+
         return Container(
-          height: 130,
-          margin: const EdgeInsets.symmetric(vertical: 5.0),
+          constraints: const BoxConstraints(minHeight: 120),
+          margin: const EdgeInsets.symmetric(vertical: 6.0),
           width: double.infinity,
           decoration: BoxDecoration(
             border: Border.all(
@@ -51,68 +63,164 @@ class BuildHabitsChallenge extends StatelessWidget {
             ),
             borderRadius: BorderRadius.circular(10.0),
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Container(
-                width: 60,
-                height: double.infinity,
-                decoration: const BoxDecoration(
-                  borderRadius: BorderRadius.horizontal(
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                InkWell(
+                  onTap: habit.allowNegative
+                      ? () {
+                          final feedback = context
+                              .read<ChallengeProvider>()
+                              .logHabitNegative(
+                                habit.id,
+                                context.read<UserStatsProvider>(),
+                              );
+                          _showFeedback(context, feedback);
+                        }
+                      : null,
+                  borderRadius: const BorderRadius.horizontal(
                     left: Radius.circular(10.0),
                   ),
-                  gradient: AppColors.gradientAwesomePurple,
-                ),
-                child: const Icon(
-                  Icons.remove_circle_outlined,
-                  size: 45,
-                  color: AppColors.primaryDarkPurple,
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      habitsData[index].title,
-                      style: AppTypography.subtitle2.copyWith(
-                        color: AppColors.neutralWhite,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      width: MediaQuery.of(context).size.width / 2,
-                      child: Text(
-                        habitsData[index].description,
-                        // "tes",
-                        style: AppTypography.caption.copyWith(
-                          color: AppColors.neutralWhite,
+                  child: Opacity(
+                    opacity: habit.allowNegative ? 1.0 : 0.25,
+                    child: Container(
+                      width: 58,
+                      decoration: const BoxDecoration(
+                        borderRadius: BorderRadius.horizontal(
+                          left: Radius.circular(9.0),
                         ),
+                        gradient: AppColors.gradientAwesomePurple,
+                      ),
+                      child: const Icon(
+                        Icons.remove_circle_outlined,
+                        size: 38,
+                        color: AppColors.primaryDarkPurple,
                       ),
                     ),
-                  ],
+                  ),
                 ),
-              ),
-              Container(
-                width: 60,
-                height: double.infinity,
-                decoration: const BoxDecoration(
-                  borderRadius: BorderRadius.horizontal(
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.all(10.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          habit.title,
+                          style: AppTypography.subtitle2.copyWith(
+                            color: AppColors.neutralWhite,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          habit.description,
+                          style: AppTypography.caption.copyWith(
+                            color: AppColors.neutralWhite.withOpacity(0.85),
+                          ),
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            _InfoTag(
+                              label: habit.difficulty.label,
+                              color: AppColors.primaryPastelOrange,
+                            ),
+                            _InfoTag(
+                              label: habit.resetPeriod.label,
+                              color: AppColors.tertiaryPaleViolet,
+                            ),
+                            if (habit.allowPositive)
+                              _InfoTag(
+                                label: '+${habit.positiveCount}',
+                                color: AppColors.secondaryUfoGreen,
+                              ),
+                            if (habit.allowNegative)
+                              _InfoTag(
+                                label: '-${habit.negativeCount}',
+                                color: AppColors.negativeFieryRose,
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                InkWell(
+                  onTap: habit.allowPositive
+                      ? () {
+                          final feedback = context
+                              .read<ChallengeProvider>()
+                              .logHabitPositive(
+                                habit.id,
+                                context.read<UserStatsProvider>(),
+                              );
+                          _showFeedback(context, feedback);
+                        }
+                      : null,
+                  borderRadius: const BorderRadius.horizontal(
                     right: Radius.circular(10.0),
                   ),
-                  gradient: AppColors.gradientTurquoiseGreen,
+                  child: Opacity(
+                    opacity: habit.allowPositive ? 1.0 : 0.25,
+                    child: Container(
+                      width: 58,
+                      decoration: const BoxDecoration(
+                        borderRadius: BorderRadius.horizontal(
+                          right: Radius.circular(9.0),
+                        ),
+                        gradient: AppColors.gradientTurquoiseGreen,
+                      ),
+                      child: const Icon(
+                        Icons.add_circle_rounded,
+                        size: 38,
+                        color: AppColors.primaryDarkPurple,
+                      ),
+                    ),
+                  ),
                 ),
-                child: const Icon(
-                  Icons.add_circle_rounded,
-                  size: 40,
-                  color: AppColors.primaryDarkPurple,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
+    );
+  }
+}
+
+class _InfoTag extends StatelessWidget {
+  final String label;
+  final Color color;
+
+  const _InfoTag({
+    required this.label,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.15),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: color.withOpacity(0.6)),
+      ),
+      child: Text(
+        label,
+        style: AppTypography.caption.copyWith(
+          color: color,
+          fontSize: 10,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
     );
   }
 }

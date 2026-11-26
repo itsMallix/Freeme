@@ -47,7 +47,9 @@ class MainPage extends StatelessWidget {
                 ),
               ),
               IconButton(
-                onPressed: () {},
+                onPressed: () {
+                  Navigator.pushNamed(context, AppRouter.shop);
+                },
                 icon: const Icon(
                   Icons.shopping_cart_rounded,
                   color: AppColors.neutralWhite,
@@ -118,7 +120,7 @@ class MainPage extends StatelessWidget {
                         ? AppColors.primaryPastelOrange
                         : AppColors.neutralMetallicSilver,
                   ),
-                  label: "Challange",
+                  label: "Challenge",
                 ),
                 BottomNavigationBarItem(
                   icon: Container(

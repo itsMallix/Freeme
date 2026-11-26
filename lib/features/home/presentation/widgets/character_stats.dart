@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:freeme/core/theme/app_colors.dart';
 import 'package:freeme/core/theme/app_typography.dart';
+import 'package:freeme/features/home/presentation/providers/user_stats_provider.dart';
+import 'package:provider/provider.dart';
 
 class CharacterStats extends StatelessWidget {
   const CharacterStats({
@@ -10,196 +12,135 @@ class CharacterStats extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final stats = context.watch<UserStatsProvider>();
+
     return SizedBox(
       height: 110,
       width: double.infinity,
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Padding(
-            padding: const EdgeInsets.only(bottom: 10, left: 10),
+            padding: const EdgeInsets.only(bottom: 10, left: 4),
             child: SizedBox(
-              height: 100,
-              width: 100,
+              height: 96,
+              width: 96,
               child: SvgPicture.asset(
-                "assets/images/character/char_1.svg",
+                stats.characterAsset,
+                fit: BoxFit.contain,
               ),
             ),
           ),
-          const Spacer(),
-          Column(
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _StatBarRow(
+                  icon: Icons.favorite_rounded,
+                  color: AppColors.negativeFieryRose,
+                  percent: stats.hpPercent,
+                  valueText: '${stats.hp}/${stats.maxHp}',
+                  labelText: 'Nyawa',
+                ),
+                const SizedBox(height: 10),
+                _StatBarRow(
+                  icon: Icons.star_rounded,
+                  color: AppColors.primaryPastelOrange,
+                  percent: stats.expPercent,
+                  valueText: '${stats.exp}/${stats.expToNextLevel}',
+                  labelText: 'Exp',
+                ),
+                const SizedBox(height: 10),
+                _StatBarRow(
+                  icon: Icons.diamond_rounded,
+                  color: AppColors.secondaryCyanCornflower,
+                  percent: stats.gem > 0 ? stats.gemPercent.clamp(0.1, 1.0) : 0,
+                  valueText: '${stats.gem}',
+                  labelText: 'Gem',
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatBarRow extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final double percent;
+  final String valueText;
+  final String labelText;
+
+  const _StatBarRow({
+    required this.icon,
+    required this.color,
+    required this.percent,
+    required this.valueText,
+    required this.labelText,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Icon(
+          icon,
+          color: color,
+          size: 22,
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.favorite_rounded,
-                    color: AppColors.negativeFieryRose,
-                  ),
-                  SizedBox(
-                    width: MediaQuery.of(context).size.width * 0.05,
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    children: [
-                      Container(
-                        height: 10,
-                        width: MediaQuery.of(context).size.width * 0.45,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(50),
-                          color: AppColors.negativeFieryRose,
-                        ),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  return Container(
+                    height: 10,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(50),
+                      color: AppColors.neutralWhite.withOpacity(0.18),
+                    ),
+                    alignment: Alignment.centerLeft,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 300),
+                      width: constraints.maxWidth * percent.clamp(0.0, 1.0),
+                      height: 10,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(50),
+                        color: color,
                       ),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.start,
-                        children: [
-                          Text(
-                            "100/100",
-                            style: AppTypography.caption.copyWith(
-                              color: AppColors.neutralWhite,
-                            ),
-                          ),
-                          SizedBox(
-                            width: MediaQuery.of(context).size.width * 0.23,
-                          ),
-                          Text(
-                            "Nyawa",
-                            style: AppTypography.caption.copyWith(
-                              color: AppColors.neutralWhite,
-                            ),
-                          ),
-                        ],
-                      )
-                    ],
-                  )
-                ],
+                    ),
+                  );
+                },
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 2),
               Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Icon(
-                    Icons.star_rounded,
-                    color: AppColors.primaryPastelOrange,
+                  Text(
+                    valueText,
+                    style: AppTypography.caption.copyWith(
+                      color: AppColors.neutralWhite,
+                    ),
                   ),
-                  SizedBox(
-                    width: MediaQuery.of(context).size.width * 0.05,
+                  Text(
+                    labelText,
+                    style: AppTypography.caption.copyWith(
+                      color: AppColors.neutralWhite,
+                    ),
                   ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        height: 10,
-                        width: MediaQuery.of(context).size.width * 0.45,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(50),
-                          color: Colors.grey.shade100,
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 40,
-                              height: 10,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(50),
-                                color: AppColors.primaryPastelOrange,
-                              ),
-                            ),
-                            Container()
-                          ],
-                        ),
-                      ),
-                      Row(
-                        children: [
-                          Text(
-                            "20/100",
-                            style: AppTypography.caption.copyWith(
-                              color: AppColors.neutralWhite,
-                            ),
-                          ),
-                          SizedBox(
-                            width: MediaQuery.of(context).size.width * 0.24,
-                          ),
-                          Text(
-                            "Exp",
-                            textAlign: TextAlign.right,
-                            style: AppTypography.caption.copyWith(
-                              color: AppColors.neutralWhite,
-                            ),
-                          ),
-                        ],
-                      )
-                    ],
-                  )
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: [
-                  const Icon(
-                    Icons.diamond_rounded,
-                    color: AppColors.secondaryCyanCornflower,
-                  ),
-                  SizedBox(
-                    width: MediaQuery.of(context).size.width * 0.05,
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        height: 10,
-                        width: MediaQuery.of(context).size.width * 0.45,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(50),
-                          color: Colors.grey.shade100,
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 20,
-                              height: 10,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(50),
-                                color: AppColors.secondaryCyanCornflower,
-                              ),
-                            ),
-                            Container()
-                          ],
-                        ),
-                      ),
-                      Row(
-                        children: [
-                          Text(
-                            "12",
-                            style: AppTypography.caption.copyWith(
-                              color: AppColors.neutralWhite,
-                            ),
-                          ),
-                          SizedBox(
-                            width: MediaQuery.of(context).size.width * 0.31,
-                          ),
-                          Text(
-                            "Gem",
-                            textAlign: TextAlign.right,
-                            style: AppTypography.caption.copyWith(
-                              color: AppColors.neutralWhite,
-                            ),
-                          ),
-                        ],
-                      )
-                    ],
-                  )
                 ],
               ),
             ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
